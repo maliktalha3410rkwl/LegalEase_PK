@@ -34,4 +34,3 @@ databases:
   - name: legalease-db
     plan: basic-256mb
     databaseName: legalease
-    databaseUser: legalease

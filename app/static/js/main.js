@@ -5,7 +5,7 @@ document.addEventListener('DOMContentLoaded', function () {
     (function initScrollReveal() {
         if (!('IntersectionObserver' in window)) return;
         if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const targets = document.querySelectorAll('main section .container > *, main .card-custom:not(.card-feature)');
+        const targets = document.querySelectorAll('main section .container > *, main .card-custom:not(.card-feature):not(.no-reveal)');
         const io = new IntersectionObserver(function (entries) {
             entries.forEach(function (entry) {
                 if (entry.isIntersecting) {
@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     io.unobserve(entry.target);
                 }
             });
-        }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+        }, { rootMargin: '0px 0px -2% 0px', threshold: 0.01 });
         targets.forEach(function (t) {
             if (t.closest('.hero-section, .hero-v2')) return;
             t.classList.add('reveal');

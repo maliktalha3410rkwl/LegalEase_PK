@@ -12,6 +12,7 @@ MESSAGES = {
     # Navigation
     'nav_home': 'Home',
     'nav_assistant': 'AI Legal Assistant',
+    'nav_analyzer': 'Contract Analyzer',
     'nav_chatbot': 'Legal Chatbot',
     'nav_generate': 'Generate Document',
     'nav_documents': 'My Documents',
@@ -46,6 +47,12 @@ MESSAGES = {
     'feat_library_desc': 'Securely store, organize, edit, and export your legal drafts anytime with strict data privacy and access controls.',
     'feat_resources_title': 'Pakistani Legal Resources',
     'feat_resources_desc': 'Explore curated legal guides citing official statutes like the Contract Act 1872 and Provincial Tenancy Acts.',
+    'feat_analyzer_title': 'PDF & Contract Risk Analyzer',
+    'feat_analyzer_desc': 'Upload a PDF, Word (.docx), or text contract to get a plain-language summary, risk flags, and Pakistani law checks.',
+    'btn_analyze_contract': 'Analyze a Contract',
+    'analyzer_heading': 'AI PDF & Contract Analyzer',
+    'analyzer_subheading': 'Upload a PDF/DOCX/TXT agreement or paste contract text to summarize key obligations and flag risky or missing clauses under Pakistani law.',
+    'btn_run_analysis': 'Analyze Contract',
 
     # How It Works
     'how_title': 'How LegalEase PK Works',

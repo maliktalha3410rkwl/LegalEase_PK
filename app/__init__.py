@@ -75,7 +75,7 @@ def create_app(config_name: str = 'default') -> Flask:
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
         response.headers['X-XSS-Protection'] = '1; mode=block'
         # Prevent caching for sensitive authenticated routes
-        if request.path.startswith(('/dashboard', '/documents', '/admin', '/chatbot')):
+        if request.path.startswith(('/dashboard', '/documents', '/admin', '/chatbot', '/analyzer')):
             response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
         return response
 
@@ -99,6 +99,7 @@ def create_app(config_name: str = 'default') -> Flask:
     from app.auth.routes import auth_bp
     from app.dashboard.routes import dashboard_bp
     from app.assistant.routes import assistant_bp
+    from app.analyzer.routes import analyzer_bp
     from app.chatbot.routes import chatbot_bp
     from app.documents.routes import documents_bp
     from app.admin.routes import admin_bp
@@ -108,6 +109,7 @@ def create_app(config_name: str = 'default') -> Flask:
     app.register_blueprint(auth_bp, url_prefix='/auth')
     app.register_blueprint(dashboard_bp, url_prefix='/dashboard')
     app.register_blueprint(assistant_bp, url_prefix='/assistant')
+    app.register_blueprint(analyzer_bp, url_prefix='/analyzer')
     app.register_blueprint(chatbot_bp, url_prefix='/chatbot')
     app.register_blueprint(documents_bp, url_prefix='/documents')
     app.register_blueprint(admin_bp, url_prefix='/admin')

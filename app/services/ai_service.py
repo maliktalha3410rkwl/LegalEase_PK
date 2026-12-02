@@ -470,6 +470,209 @@ class AIService:
             "configuration_notice": "GROQ_API_KEY is not configured or offline. Showing local reference information."
         }
 
+    def _build_contract_prompt(
+        self,
+        contract_text: str,
+        contract_type: str,
+        jurisdiction: str,
+        statutes_context: str,
+        risk_flags: List[Dict[str, str]],
+        focus_question: str,
+        is_urdu: bool
+    ) -> str:
+        """Build the structured prompt for live contract risk & clause analysis."""
+        flags_summary = "\n".join([
+            f"- [{f['severity'].upper()}] {f['title_ur'] if is_urdu else f['title_en']} ({f['statute']})"
+            for f in risk_flags
+        ]) or ("None flagged by pre-check" if not is_urdu else "ابتدائی اسکین میں کوئی واضح خطرہ نہیں ملا")
+
+        focus_line_ur = f"\nصارف کا خصوصی سوال: {focus_question}" if focus_question else ""
+        focus_line_en = f"\nSpecific User Question to Address: {focus_question}" if focus_question else ""
+
+        if is_urdu:
+            return (
+                f"معاہدے کی قسم: {contract_type}\n"
+                f"دائرہ اختیار (Jurisdiction): {jurisdiction}\n"
+                f"زبان: اردو{focus_line_ur}\n\n"
+                f"متعلقہ پاکستانی قوانین (مقامی ریفرنس ڈیٹا بیس):\n"
+                f"{statutes_context or 'عمومی پاکستانی کنٹریکٹ اور سول قوانین لاگو کریں۔'}\n\n"
+                f"ابتدائی خودکار رسک اشارے:\n{flags_summary}\n\n"
+                f"--- معاہدے کا متن (شروع) ---\n{contract_text}\n--- معاہدے کا متن (ختم) ---\n\n"
+                f"براہ کرم اس معاہدے کا مکمل تجزیہ درج ذیل عنوانات کے تحت تحریر کریں:\n"
+                f"۱. **معاہدے کا خلاصہ (Executive Summary)** (فریقین، مقصد، مدت اور بنیادی ذمہ داریاں)\n"
+                f"۲. **اہم شقیں (Key Clauses Identified)** (ادائیگی/کرایہ، مدت، نوٹس، رازداری وغیرہ)\n"
+                f"۳. **خطرات اور یکطرفہ یا غائب شقیں (Risk Flags & Missing Protections)** (ہائی/میڈیم رسک کی نشاندہی)\n"
+                f"۴. **پاکستانی قوانین و دائرہ اختیار ({jurisdiction}) کا جائزہ** (اسٹامپ پیپر، رجسٹریشن، دفعہ 27/74 وغیرہ)\n"
+                f"۵. **تجاویز اور قانونی انتباہ** (دستخط سے پہلے تبدیلی کی سفارشات اور وکیل سے مشورہ)"
+            )
+
+        return (
+            f"Contract Category: {contract_type}\n"
+            f"Jurisdiction: {jurisdiction}\n"
+            f"Language: English{focus_line_en}\n\n"
+            f"Retrieved Pakistani Statutory Context:\n"
+            f"{statutes_context or 'Apply general Contract Act 1872 and Pakistani statutory principles.'}\n\n"
+            f"Automated Pre-Scan Signals:\n{flags_summary}\n\n"
+            f"--- CONTRACT TEXT START ---\n{contract_text}\n--- CONTRACT TEXT END ---\n\n"
+            f"Analyze the contract text above strictly under Pakistani law and structure your response under these exact headings:\n"
+            f"1. **Executive Summary** (Parties, subject matter, duration, and core financial/legal obligations)\n"
+            f"2. **Key Clauses Identified** (Payment/rent, termination/notice, obligations, dispute resolution)\n"
+            f"3. **Risk Flags & Missing Protections** (Highlight High/Medium risks, one-sided terms, void clauses such as Section 27 restraint of trade, or missing clauses)\n"
+            f"4. **Pakistani Statutory & Jurisdiction Check ({jurisdiction})** (Applicable Acts, Stamp Act 1899, Registration Act 1908)\n"
+            f"5. **Recommended Changes & Legal Disclaimer** (Practical negotiation points before signing and advising review by an enrolled advocate)"
+        )
+
+    def _build_offline_contract_analysis(
+        self,
+        contract_type: str,
+        jurisdiction: str,
+        statutes: List[Dict],
+        risk_flags: List[Dict[str, str]],
+        is_urdu: bool
+    ) -> Dict[str, Any]:
+        """Build an honest local rule-based contract analysis when no AI API key is active."""
+        if is_urdu:
+            flags_md = "\n".join([
+                f"- **[{f['severity'].upper()}] {f['title_ur']}** ({f['statute']}): {f['detail_ur']}"
+                for f in risk_flags
+            ]) or "- ابتدائی خودکار اسکین میں کوئی نمایاں رسک فلیگ نہیں ملا۔"
+            statutes_md = "\n".join([f"- **{s.get('act')}** ({s.get('jurisdiction')})" for s in statutes])
+            answer = (
+                f"### معاہدے کا ابتدائی تجزیہ (مقامی رول بیسڈ موڈ)\n\n"
+                f"**۱. ابتدائی رسک فلیگز اور غائب شقیں:**\n{flags_md}\n\n"
+                f"**۲. متعلقہ پاکستانی قوانین ({jurisdiction}):**\n{statutes_md}\n\n"
+                f"> **قانونی انتباہ:** لائیو اے آئی کی (GROQ_API_KEY) فعال نہ ہونے کی وجہ سے یہ تجزیہ مقامی رول بیسڈ اسکینر اور قانونی ریفرنس پر مبنی ہے۔ دستخط سے قبل کسی سند یافتہ وکیل سے مکمل جائزہ کروائیں۔"
+            )
+        else:
+            flags_md = "\n".join([
+                f"- **[{f['severity'].upper()}] {f['title_en']}** ({f['statute']}): {f['detail_en']}"
+                for f in risk_flags
+            ]) or "- No major heuristic risk flags triggered; still review commercial terms carefully."
+            statutes_md = "\n".join([f"- **{s.get('act')}** ({s.get('jurisdiction')})" for s in statutes])
+            answer = (
+                f"### Preliminary Contract Risk Scan (Local Reference Mode)\n\n"
+                f"**1. Automated Risk Flags & Missing Protections:**\n{flags_md}\n\n"
+                f"**2. Applicable Pakistani Statutes ({jurisdiction}):**\n{statutes_md}\n\n"
+                f"**3. Execution Reminder:** Verify non-judicial stamp paper requirements (Stamp Act 1899), CNICs of parties, two witnesses, and registration where required (Registration Act 1908).\n\n"
+                f"> **Important Disclaimer:** Operating in local rule-based mode because GROQ_API_KEY is not active. This is not generated by live AI and is not a substitute for review by an enrolled Pakistani advocate."
+            )
+
+        return {
+            "success": True,
+            "analysis": answer,
+            "provider": "LegalEase PK Local Risk Scanner (Reference Only)",
+            "model": "Local Rule Scanner",
+            "statutes_referenced": statutes,
+            "risk_flags": risk_flags,
+            "is_live_ai": False,
+            "configuration_notice": "GROQ_API_KEY is not configured or offline. Showing local rule-based risk scan."
+        }
+
+    def analyze_contract(
+        self,
+        contract_text: str,
+        contract_type: str = "general",
+        jurisdiction: str = "Pakistan Federal",
+        language: str = "en",
+        focus_question: str = ""
+    ) -> Dict[str, Any]:
+        """Analyze an uploaded or pasted contract for summary, clauses, and Pakistani legal risks."""
+        from app.services.contract_analyzer_service import scan_contract_risks
+
+        is_urdu = (language.lower() == 'ur')
+        system_prompt = SYSTEM_PROMPT_UR if is_urdu else SYSTEM_PROMPT_EN
+        statute_cat = contract_type if contract_type in ('tenancy', 'employment', 'contracts', 'formalities') else None
+        relevant_statutes = find_relevant_statutes(f"{contract_type} {contract_text[:1500]}", statute_cat, jurisdiction)
+        risk_flags = scan_contract_risks(contract_text, contract_type)
+
+        statutes_context = "\n".join([
+            f"- {s.get('act', 'Statute')} ({s.get('jurisdiction', 'Pakistan')}): {', '.join(s.get('key_rules', []))}"
+            for s in relevant_statutes
+        ])
+
+        provider = self.active_provider
+        user_content = self._build_contract_prompt(
+            contract_text=contract_text,
+            contract_type=contract_type,
+            jurisdiction=jurisdiction,
+            statutes_context=statutes_context,
+            risk_flags=risk_flags,
+            focus_question=focus_question,
+            is_urdu=is_urdu,
+        )
+
+        if provider == 'groq':
+            try:
+                client = self._get_groq_client()
+                if not client:
+                    raise ValueError("Groq client could not be initialized.")
+                model_name = self.groq_model
+                completion = client.chat.completions.create(
+                    model=model_name,
+                    messages=[
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_content}
+                    ],
+                    temperature=0.2,
+                    max_tokens=4000
+                )
+                analysis_text = (completion.choices[0].message.content or '').strip()
+                if not analysis_text:
+                    raise ValueError("Groq returned an empty contract analysis response.")
+                return {
+                    "success": True,
+                    "analysis": analysis_text,
+                    "provider": f"Groq AI ({model_name})",
+                    "model": model_name,
+                    "statutes_referenced": relevant_statutes,
+                    "risk_flags": risk_flags,
+                    "is_live_ai": True
+                }
+            except Exception as e:
+                self._safe_log_error("Groq API call failed in analyze_contract", e)
+                return {
+                    "success": False,
+                    "error": "The AI Contract Analyzer encountered a service error with Groq. Please check your connection and try again.",
+                    "analysis": "### AI Contract Analyzer Temporarily Unavailable\n\nUnable to reach the Groq AI service.",
+                    "provider": f"Groq AI ({self.groq_model})",
+                    "model": self.groq_model,
+                    "statutes_referenced": relevant_statutes,
+                    "risk_flags": risk_flags,
+                    "is_live_ai": True
+                }
+
+        if provider == 'gemini':
+            try:
+                gemini_model = self._get_gemini_model()
+                response = gemini_model.generate_content(
+                    f"{system_prompt}\n\n{user_content}",
+                    generation_config={"temperature": 0.2, "max_output_tokens": 1800}
+                )
+                analysis_text = response.text if hasattr(response, 'text') else str(response)
+                return {
+                    "success": True,
+                    "analysis": analysis_text,
+                    "provider": "Gemini AI (Live)",
+                    "model": self.gemini_model,
+                    "statutes_referenced": relevant_statutes,
+                    "risk_flags": risk_flags,
+                    "is_live_ai": True
+                }
+            except Exception as e:
+                self._safe_log_error("Gemini API call failed in analyze_contract", e)
+                return {
+                    "success": False,
+                    "error": "The Gemini AI service encountered an error while analyzing the contract.",
+                    "analysis": "AI Service Error: Unable to complete contract analysis via Gemini.",
+                    "provider": "Gemini AI (Live)",
+                    "model": self.gemini_model,
+                    "statutes_referenced": relevant_statutes,
+                    "risk_flags": risk_flags,
+                    "is_live_ai": True
+                }
+
+        return self._build_offline_contract_analysis(contract_type, jurisdiction, relevant_statutes, risk_flags, is_urdu)
+
 
 # Singleton instance helper
 ai_service = AIService()

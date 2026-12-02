@@ -46,9 +46,9 @@
     </div>
 
     <!-- Navigation Bar -->
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-custom sticky-top">
-        <div class="container-fluid px-lg-4">
-            <a class="navbar-brand" href="{{ url_for('main.index') }}">
+    <nav class="navbar navbar-expand-xl navbar-dark navbar-custom sticky-top">
+        <div class="container-fluid px-3 px-xxl-4">
+            <a class="navbar-brand flex-shrink-0 me-2 me-xxl-3" href="{{ url_for('main.index') }}">
                 <i class="bi bi-bank2 brand-gold fs-4" aria-hidden="true"></i>
                 <span>{{ t('app_name') }}</span>
             </a>
@@ -67,6 +67,11 @@
                     <li class="nav-item">
                         <a class="nav-link {{ 'active' if request.blueprint == 'assistant' else '' }}" href="{{ url_for('assistant.index') }}">
                             <i class="bi bi-robot me-1" aria-hidden="true"></i>{{ t('nav_assistant') }}
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {{ 'active' if request.blueprint == 'analyzer' else '' }}" href="{{ url_for('analyzer.index') }}">
+                            <i class="bi bi-file-earmark-check me-1" aria-hidden="true"></i>{{ t('nav_analyzer') }}
                         </a>
                     </li>
                     <li class="nav-item">
@@ -99,7 +104,7 @@
                 </ul>
 
                 <!-- Right Side: Language Switcher & Auth -->
-                <div class="d-flex align-items-center gap-2">
+                <div class="d-flex align-items-center gap-2 flex-shrink-0 ms-xl-2 mt-2 mt-xl-0">
                     <!-- Theme toggle -->
                     <button type="button" id="theme-toggle" class="btn btn-sm btn-outline-light px-2"
                             aria-label="Toggle light and dark theme" title="Toggle theme">
@@ -129,7 +134,7 @@
                     {% if current_user.is_authenticated %}
                     <!-- User Account Dropdown -->
                     <div class="dropdown">
-                        <button class="btn btn-sm btn-gold dropdown-toggle px-3" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <button class="btn btn-sm btn-gold dropdown-toggle px-2 px-xxl-3" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                             <i class="bi bi-person-circle me-1" aria-hidden="true"></i>{{ current_user.name.split()[0] }}
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end shadow">

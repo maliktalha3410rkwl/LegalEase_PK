@@ -17,6 +17,23 @@ def seed_command():
         click.echo("LegalEase PK database successfully seeded.")
 
 
+@app.cli.command("reset-admin")
+def reset_admin_command():
+    """Reset the seeded administrator password from ADMIN_EMAIL / ADMIN_PASSWORD."""
+    from app.models import User
+    with app.app_context():
+        admin_email = os.getenv('ADMIN_EMAIL', 'admin@legalease.pk').strip().lower()
+        admin_pass = os.getenv('ADMIN_PASSWORD', 'AdminPassword123!')
+        user = User.query.filter_by(email=admin_email).first()
+        if not user:
+            user = User(name='LegalEase Administrator', email=admin_email, role='admin', preferred_language='en')
+            db.session.add(user)
+        user.role = 'admin'
+        user.set_password(admin_pass)
+        db.session.commit()
+        click.echo(f"Admin account '{admin_email}' password reset successfully.")
+
+
 if __name__ == '__main__':
     with app.app_context():
         # Ensure database tables exist and seed initial data

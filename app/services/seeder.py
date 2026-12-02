@@ -24,6 +24,8 @@ def seed_database():
         )
         admin_user.set_password(admin_pass)
         db.session.add(admin_user)
+    elif admin_user.role != 'admin':
+        admin_user.role = 'admin'
 
     # 2. Regular Demo User
     demo_email = 'user@legalease.pk'

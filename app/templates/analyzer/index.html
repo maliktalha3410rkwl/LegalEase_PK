@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('nav_analyzer') }} - {{ t('app_name') }}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="mb-4">
+        <h2 class="fw-bold text-navy mb-1">
+            <i class="bi bi-file-earmark-check brand-gold me-2" aria-hidden="true"></i>{{ t('analyzer_heading') }}
+        </h2>
+        <p class="text-muted mb-0">{{ t('analyzer_subheading') }}</p>
+    </div>
+
+    <div class="row g-4">
+        <!-- Main Upload / Paste Form & Results Column -->
+        <div class="col-lg-8">
+            <div class="card card-custom no-reveal p-4 mb-4 shadow-sm">
+                {% if extraction_error %}
+                <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" role="alert">
+                    <i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i>
+                    <div>{{ extraction_error }}</div>
+                </div>
+                {% endif %}
+                <form id="analyzer-form" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold small" for="contract_type">{{ t('select_category') }}</label>
+                            <select name="contract_type" id="contract_type" class="form-select">
+                                {% for val, label in contract_types %}
+                                <option value="{{ val }}" {{ 'selected' if selected_type == val else '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label fw-semibold small" for="jurisdiction">{{ t('select_jurisdiction') }}</label>
+                            <select name="jurisdiction" id="jurisdiction" class="form-select">
+                                {% for val, label in jurisdictions %}
+                                <option value="{{ val }}" {{ 'selected' if selected_jurisdiction == val else '' }}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-semibold small" for="language">{{ t('select_language') }}</label>
+                            <select name="language" id="language" class="form-select">
+                                <option value="en" {{ 'selected' if selected_lang == 'en' else '' }}>English</option>
+                                <option value="ur" {{ 'selected' if selected_lang == 'ur' else '' }}>اردو (Urdu)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="contract_file">
+                            <i class="bi bi-upload me-1" aria-hidden="true"></i>
+                            {{ 'معاہدہ فائل اپ لوڈ کریں (PDF, DOCX, TXT - زیادہ سے زیادہ 5 MB)' if is_rtl else 'Upload Contract File (.pdf, .docx, .txt — Max 5 MB)' }}
+                        </label>
+                        <input type="file" name="contract_file" id="contract_file" class="form-control" accept=".pdf,.docx,.txt">
+                        <div class="form-text">
+                            {{ 'اگر فائل اسکین شدہ تصویر ہے تو نیچے متن پیسٹ کریں۔' if is_rtl else 'Text-based PDF, Word (.docx), or .txt files are supported. You can also paste contract text below.' }}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label fw-semibold mb-0" for="contract_text">
+                                {{ 'یا معاہدے کا متن یہاں پیسٹ کریں' if is_rtl else 'Or Paste Contract Text Here' }}
+                            </label>
+                            <button type="button" id="btn-load-sample-contract" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-lightning-charge me-1" aria-hidden="true"></i>
+                                {{ 'نمونہ معاہدہ لوڈ کریں' if is_rtl else 'Load Sample Contract' }}
+                            </button>
+                        </div>
+                        <textarea name="contract_text" id="contract_text" rows="6" class="form-control"
+                                  placeholder="{{ 'یہاں معاہدے کی شرائط پیسٹ کریں...' if is_rtl else 'Paste rental, employment, NDA, or freelance agreement text here...' }}">{{ contract_text }}</textarea>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold small" for="focus_question">
+                            {{ 'خصوصی سوال (اختیاری)' if is_rtl else 'Specific Question to Check (Optional)' }}
+                        </label>
+                        <input type="text" name="focus_question" id="focus_question" class="form-control" maxlength="500"
+                               value="{{ focus_question }}"
+                               placeholder="{{ 'مثلاً: کیا مالک مکان بغیر نوٹس نکال سکتا ہے؟' if is_rtl else 'e.g. Can the landlord evict without notice or keep the deposit?' }}">
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <small class="text-muted">
+                            <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+                            {{ 'فائل صرف تجزیے کے لیے میموری میں پڑھی جاتی ہے۔' if is_rtl else 'Files are processed in-memory for analysis only.' }}
+                        </small>
+                        <button type="submit" id="btn-run-analysis" class="btn btn-gold px-4 shadow-sm fw-semibold">
+                            <i class="bi bi-search me-1" aria-hidden="true"></i>{{ t('btn_run_analysis') }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            {% if result %}
+            <div id="analyzer-result-card" class="card card-custom no-reveal p-4 shadow-sm mb-4 border-start border-4 {{ 'border-danger' if not result.success else 'border-primary' }}">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                    <div class="d-flex align-items-center flex-wrap gap-2">
+                        <span class="badge {{ 'bg-danger' if not result.success else 'bg-primary' }} px-3 py-2">
+                            <i class="bi bi-cpu me-1" aria-hidden="true"></i> {{ result.provider }}
+                        </span>
+                        {% if result.is_live_ai and result.success %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Live AI Analysis</span>
+                        {% elif not result.is_live_ai %}
+                        <span class="badge bg-warning text-dark">Local Rule Scanner</span>
+                        {% endif %}
+                    </div>
+                    {% if extraction_meta %}
+                    <span class="small text-muted">
+                        <i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>
+                        {{ extraction_meta.filename }} ({{ extraction_meta.char_count }} chars{% if extraction_meta.file_type == 'pdf' %}, {{ extraction_meta.page_count }} pages{% endif %})
+                    </span>
+                    {% endif %}
+                </div>
+
+                {% if extraction_meta and extraction_meta.truncated %}
+                <div class="alert alert-warning small py-2 mb-3">
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+                    Long contract detected: analysis covers the first 30,000 characters / 50 pages.
+                </div>
+                {% endif %}
+
+                {% if not result.success and result.error %}
+                <div class="alert alert-danger small py-2 mb-3">
+                    <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i> {{ result.error }}
+                </div>
+                {% endif %}
+
+                {% if result.configuration_notice %}
+                <div class="alert alert-info small py-2 mb-3">
+                    <i class="bi bi-info-circle me-1" aria-hidden="true"></i> {{ result.configuration_notice }}
+                </div>
+                {% endif %}
+
+                <!-- Automated Risk Flags Summary -->
+                {% if result.risk_flags %}
+                <div class="card bg-light border-0 p-3 mb-3">
+                    <h6 class="fw-bold text-navy mb-2">
+                        <i class="bi bi-exclamation-octagon text-danger me-1" aria-hidden="true"></i>
+                        {{ 'ابتدائی رسک فلیگز' if selected_lang == 'ur' else 'Automated Risk Pre-Scan Flags' }}
+                    </h6>
+                    <div class="d-flex flex-column gap-2">
+                        {% for flag in result.risk_flags %}
+                        <div class="p-2 bg-white border rounded d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <span class="badge {{ 'bg-danger' if flag.severity == 'high' else ('bg-warning text-dark' if flag.severity == 'medium' else 'bg-info text-dark') }} me-1">
+                                    {{ flag.severity|upper }}
+                                </span>
+                                <strong class="small text-navy">{{ flag.title_ur if selected_lang == 'ur' else flag.title_en }}</strong>
+                                <div class="small text-muted mt-1">{{ flag.detail_ur if selected_lang == 'ur' else flag.detail_en }}</div>
+                            </div>
+                            <span class="badge bg-light text-secondary border small">{{ flag.statute }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Full AI Analysis -->
+                <div id="analyzer-result-md" class="legal-response-text md-body mb-4" style="line-height: 1.7; font-size: 1rem;" data-md-render>{{ result.analysis }}</div>
+                <textarea id="analyzer-raw-markdown" class="d-none" aria-hidden="true">{{ result.analysis }}</textarea>
+
+                {% if result.statutes_referenced %}
+                <div class="card bg-light border-0 p-3 mb-3">
+                    <h6 class="fw-bold text-navy mb-2">
+                        <i class="bi bi-book me-1" aria-hidden="true"></i> Key Pakistani Statutory References
+                    </h6>
+                    <div class="d-flex flex-wrap gap-2">
+                        {% for st in result.statutes_referenced %}
+                        <span class="badge bg-white text-navy border p-2">
+                            <i class="bi bi-bookmark-check text-primary me-1" aria-hidden="true"></i> {{ st.act }} ({{ st.jurisdiction }})
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Export / Next Actions -->
+                <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center pt-3 border-top">
+                    <button type="button" id="btn-export-analysis" class="btn btn-sm btn-gold">
+                        <i class="bi bi-download me-1" aria-hidden="true"></i>
+                        {{ 'رپورٹ PDF / Word میں ڈاؤن لوڈ کریں' if selected_lang == 'ur' else 'Preview & Export Report (PDF / Word / MD)' }}
+                    </button>
+                    <a href="{{ url_for('documents.generate') }}" class="btn btn-sm btn-outline-navy">
+                        <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i> Draft Revised Document
+                    </a>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Right Column: What It Checks & Official Sources -->
+        <div class="col-lg-4">
+            <div class="card card-custom p-4 mb-4 shadow-sm">
+                <h5 class="fw-bold text-navy mb-3"><i class="bi bi-list-check brand-gold me-2" aria-hidden="true"></i>What This Analyzer Checks</h5>
+                <ul class="list-unstyled small text-muted d-flex flex-column gap-2 mb-0">
+                    <li><i class="bi bi-check2-circle text-primary me-1" aria-hidden="true"></i> Plain-language contract summary &amp; parties</li>
+                    <li><i class="bi bi-check2-circle text-primary me-1" aria-hidden="true"></i> High/Medium risk &amp; one-sided termination clauses</li>
+                    <li><i class="bi bi-check2-circle text-primary me-1" aria-hidden="true"></i> Void restraints under Section 27, Contract Act 1872</li>
+                    <li><i class="bi bi-check2-circle text-primary me-1" aria-hidden="true"></i> Stamp Act 1899 &amp; Registration Act 1908 compliance</li>
+                    <li><i class="bi bi-check2-circle text-primary me-1" aria-hidden="true"></i> Provincial rules (Punjab, Sindh, KPK, Balochistan, ICT)</li>
+                </ul>
+            </div>
+
+            <div class="card card-custom p-4 shadow-sm">
+                <h5 class="fw-bold text-navy mb-3"><i class="bi bi-bank me-2" aria-hidden="true"></i>Official Legal Sources</h5>
+                <div class="d-flex flex-column gap-3">
+                    {% for src in official_sources %}
+                    <div class="p-2 border rounded bg-light">
+                        <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer" class="fw-bold text-navy text-decoration-none small d-block">
+                            {{ src.name }} <i class="bi bi-box-arrow-up-right ms-1 text-muted" style="font-size: 0.75rem;" aria-hidden="true"></i>
+                        </a>
+                        <small class="text-secondary" style="font-size: 0.8rem;">{{ src.description }}</small>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var sampleBtn = document.getElementById('btn-load-sample-contract');
+    var textArea = document.getElementById('contract_text');
+    var typeSelect = document.getElementById('contract_type');
+    var jurisSelect = document.getElementById('jurisdiction');
+    var langSelect = document.getElementById('language');
+
+    if (sampleBtn && textArea) {
+        sampleBtn.addEventListener('click', function () {
+            var isUrdu = langSelect && langSelect.value === 'ur';
+            if (isUrdu) {
+                textArea.value =
+                    "معاہدہ کرایہ داری (لاہور)\n" +
+                    "یہ کرایہ نامہ مالک مکان جناب کامران علی اور کرایہ دار جناب بلال احمد کے درمیان مکان نمبر 14، بلاک سی، گلبرگ 3، لاہور کے لیے طے پایا ہے۔\n" +
+                    "1. ماہانہ کرایہ: 65,000 روپے ہر ماہ کی 5 تاریخ تک قابل ادا ہوگا۔\n" +
+                    "2. سیکیورٹی ڈپازٹ: کرایہ دار 130,000 روپے بطور ضمانت جمع کرائے گا۔\n" +
+                    "3. خاتمہ معاہدہ: مالک مکان کو اختیار حاصل ہوگا کہ وہ بغیر کسی نوٹس اور بغیر وجہ بتائے معاہدہ ختم کر کے کرایہ دار کو بے دخل کر دے اور سیکیورٹی ڈپازٹ ضبط کر لی جائے گی۔\n";
+            } else {
+                textArea.value =
+                    "RESIDENTIAL TENANCY AGREEMENT (LAHORE)\n" +
+                    "This Rental Agreement is made between Mr. Kamran Ali (Landlord) and Mr. Bilal Ahmed (Tenant) for House #14, Block C, Gulberg III, Lahore.\n" +
+                    "1. Monthly Rent: PKR 65,000 payable on the 5th of each month.\n" +
+                    "2. Security Deposit: Tenant shall pay PKR 130,000 as security deposit.\n" +
+                    "3. Termination: The Landlord reserves the right at his sole discretion to terminate this agreement and evict the Tenant without prior notice and without assigning any reason, and may forfeit the entire security deposit.\n" +
+                    "4. Restriction: The Tenant shall not operate any online freelance business from the premises.\n";
+            }
+            if (typeSelect) typeSelect.value = 'tenancy';
+            if (jurisSelect) jurisSelect.value = 'Punjab';
+            textArea.focus();
+        });
+    }
+
+    var analyzerForm = document.getElementById('analyzer-form');
+    var runBtn = document.getElementById('btn-run-analysis');
+    if (analyzerForm && runBtn) {
+        analyzerForm.addEventListener('submit', function () {
+            runBtn.disabled = true;
+            var isUrdu = langSelect && langSelect.value === 'ur';
+            runBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>' +
+                (isUrdu ? 'معاہدے کا تجزیہ جاری ہے...' : 'Analyzing contract...');
+        });
+    }
+
+    var resultCard = document.getElementById('analyzer-result-card');
+    if (resultCard) {
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    var exportBtn = document.getElementById('btn-export-analysis');
+    var rawMd = document.getElementById('analyzer-raw-markdown');
+    if (exportBtn && rawMd && window.LEDocs && window.LEDocsUI) {
+        exportBtn.addEventListener('click', function () {
+            var doc = window.LEDocs.buildDocument({
+                title: 'Contract Risk Analysis Report',
+                content: rawMd.value,
+                template: 'report'
+            });
+            window.LEDocsUI.open(doc, {
+                language: '{{ selected_lang }}'
+            });
+        });
+    }
+});
+</script>
+{% endblock %}
